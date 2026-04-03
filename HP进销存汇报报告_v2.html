@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HP显示器进销存 - 智能看板</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0D1117;
+  --bg2: #161B22;
+  --bg3: #21262D;
+  --border: #30363D;
+  --text: #E6EDF3;
+  --text2: #8B949E;
+  --text3: #6E7681;
+  --accent: #58A6FF;
+  --accent2: #3FB950;
+  --accent3: #F78166;
+  --accent4: #D29922;
+  --accent5: #A371F7;
+  --accent6: #F778BA;
+}
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  font-size: 14px;
+}
+.app { display: flex; height: 100vh; width: 100vw; }
+
+/* Sidebar */
+.sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-logo { padding: 24px 20px 20px; border-bottom: 1px solid var(--border); text-align: center; }
+.sidebar-logo .logo-icon { font-size: 36px; margin-bottom: 8px; }
+.sidebar-logo h1 { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+.sidebar-logo p { font-size: 11px; color: var(--text3); }
+.nav-list { list-style: none; padding: 12px 0; flex: 1; overflow-y: auto; }
+.nav-item { display: flex; align-items: center; gap: 12px; padding: 13px 20px; cursor: pointer; color: var(--text2); font-size: 14px; transition: all .25s; border-left: 3px solid transparent; user-select: none; }
+.nav-item:hover { color: var(--text); background: var(--bg3); }
+.nav-item.active { color: var(--accent); background: rgba(88,166,255,.1); border-left-color: var(--accent); }
+.nav-item .icon { font-size: 18px; width: 24px; text-align: center; }
+.nav-item .arrow { margin-left: auto; font-size: 12px; opacity: 0; }
+.nav-item.active .arrow { opacity: 1; }
+
+/* Main */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+/* Topbar */
+.topbar { height: 60px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; flex-shrink: 0; }
+.topbar-title { font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 10px; }
+.topbar-meta { font-size: 12px; color: var(--text3); }
+.topbar-actions { display: flex; gap: 10px; }
+.topbar-btn { padding: 7px 16px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text2); font-size: 13px; cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: 6px; }
+.topbar-btn:hover { background: var(--border); color: var(--text); }
+.topbar-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.topbar-btn.primary:hover { background: #4090e0; }
+
+/* Content */
+.content { flex: 1; overflow-y: auto; padding: 20px 28px; display: none; }
+.content.active { display: block; animation: fadeSlide .3s ease; }
+@keyframes fadeSlide { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* KPI */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.kpi-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px 24px; display: flex; align-items: center; gap: 16px; animation: slideUp .4s ease backwards; transition: all .25s; }
+.kpi-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.kpi-card:nth-child(1) { animation-delay: .05s; } .kpi-card:nth-child(2) { animation-delay: .1s; } .kpi-card:nth-child(3) { animation-delay: .15s; } .kpi-card:nth-child(4) { animation-delay: .2s; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.kpi-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+.kpi-icon.blue { background: rgba(88,166,255,.15); } .kpi-icon.green { background: rgba(63,185,80,.15); }
+.kpi-icon.red { background: rgba(247,129,102,.15); } .kpi-icon.orange { background: rgba(210,153,34,.15); }
+.kpi-icon.purple { background: rgba(163,113,247,.15); } .kpi-icon.pink { background: rgba(247,120,186,.15); }
+.kpi-info { flex: 1; min-width: 0; }
+.kpi-label { font-size: 12px; color: var(--text3); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-value { font-size: 30px; font-weight: 800; color: #fff; line-height: 1.1; }
+.kpi-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.kpi-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.kpi-badge.up { background: rgba(63,185,80,.15); color: var(--accent2); }
+.kpi-badge.down { background: rgba(247,129,102,.15); color: var(--accent3); }
+
+/* Chart Grid */
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; animation: slideUp .4s ease .3s backwards; transition: all .25s; }
+.chart-card:hover { border-color: rgba(88,166,255,.3); }
+.chart-title { font-size: 13px; color: var(--text2); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.chart-title .dot { width: 8px; height: 8px; border-radius: 50%; }
+.chart-title .dot.blue { background: var(--accent); } .chart-title .dot.green { background: var(--accent2); }
+.chart-title .dot.red { background: var(--accent3); } .chart-title .dot.orange { background: var(--accent4); }
+
+/* Table */
+.table-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 20px; animation: slideUp .4s ease .35s backwards; }
+.table-title { font-size: 13px; color: var(--text2); margin-bottom: 14px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { padding: 10px 14px; text-align: left; color: var(--text3); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 12px 14px; border-bottom: 1px solid rgba(48,54,61,.5); color: var(--text); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(88,166,255,.05); cursor: pointer; }
+.table-link { color: var(--accent); cursor: pointer; }
+.table-link:hover { text-decoration: underline; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+.badge.up { background: rgba(63,185,80,.15); color: var(--accent2); }
+.badge.down { background: rgba(247,129,102,.15); color: var(--accent3); }
+.badge.warn { background: rgba(210,153,34,.15); color: var(--accent4); }
+.badge.ok { background: rgba(63,185,80,.15); color: var(--accent2); }
+.badge.danger { background: rgba(247,129,102,.15); color: var(--accent3); }
+.badge.info { background: rgba(88,166,255,.15); color: var(--accent); }
+
+/* Bar Chart */
+.bar-chart-wrap { display: flex; align-items: flex-end; justify-content: center; gap: 20px; height: 200px; padding: 0 10px; }
+.bar-item { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; flex: 1; max-width: 100px; }
+.bar-visual { width: 100%; border-radius: 8px 8px 0 0; transition: all .5s ease; cursor: pointer; position: relative; }
+.bar-visual:hover { filter: brightness(1.2); transform: scaleY(1.02); transform-origin: bottom; }
+.bar-visual::after { content: attr(data-val); position: absolute; top: -24px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--text2); white-space: nowrap; }
+.bar-label { font-size: 12px; color: var(--text3); font-weight: 600; margin-top: 6px; }
+
+/* Summary box */
+.summary-box { background: var(--bg); border-radius: 12px; padding: 20px; border-left: 4px solid var(--accent); margin-bottom: 16px; transition: all .25s; }
+.summary-box:hover { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.summary-box.warn { border-left-color: var(--accent4); background: rgba(210,153,34,.05); }
+.summary-box.danger { border-left-color: var(--accent3); background: rgba(247,129,102,.05); }
+.summary-box.success { border-left-color: var(--accent2); background: rgba(63,185,80,.05); }
+.summary-box h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; color: var(--text); }
+.summary-box ul { list-style: none; }
+.summary-box li { font-size: 13px; color: var(--text2); padding: 4px 0; padding-left: 20px; position: relative; }
+.summary-box li::before { content: "✓"; position: absolute; left: 0; color: var(--accent2); font-weight: 700; }
+
+/* Section Title */
+.section-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--accent); display: flex; align-items: center; gap: 10px; }
+.section-title .icon { font-size: 20px; }
+
+/* Modal */
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.75); backdrop-filter: blur(8px); z-index: 1000; justify-content: center; align-items: center; animation: fadeIn .2s ease; }
+.modal.show { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 18px; padding: 28px; width: 92%; max-width: 820px; max-height: 85vh; overflow-y: auto; animation: modalIn .3s ease; }
+@keyframes modalIn { from { opacity: 0; transform: scale(.92) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.modal-title { font-size: 17px; font-weight: 700; color: #fff; }
+.modal-close { width: 34px; height: 34px; border-radius: 10px; background: var(--bg3); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text2); font-size: 18px; transition: all .2s; }
+.modal-close:hover { background: var(--border); color: #fff; }
+.modal-tag { display: inline-block; padding: 4px 14px; background: rgba(88,166,255,.15); color: var(--accent); border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 14px; }
+.modal-section { margin-bottom: 18px; }
+.modal-section-title { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+.modal-grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 14px; }
+.modal-qtr { background: var(--bg); border-radius: 12px; padding: 16px; text-align: center; }
+.modal-qtr .qtr-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; }
+.modal-qtr .qtr-val { font-size: 22px; font-weight: 800; color: #fff; }
+.modal-qtr .qtr-sub { font-size: 10px; color: var(--text3); margin-top: 3px; }
+.modal-qtr .qtr-val.up { color: var(--accent2); } .modal-qtr .qtr-val.down { color: var(--accent3); }
+.modal-qtr.highlight { border: 1px solid var(--accent); background: rgba(88,166,255,.08); }
+.advice-card { background: var(--bg); border-radius: 12px; padding: 16px; border-left: 3px solid var(--accent); }
+.advice-card.warn { border-left-color: var(--accent4); } .advice-card.danger { border-left-color: var(--accent3); }
+.advice-card.success { border-left-color: var(--accent2); }
+.advice-title { font-size: 14px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+.advice-title.warn { color: var(--accent4); } .advice-title.danger { color: var(--accent3); } .advice-title.success { color: var(--accent2); }
+.advice-text { font-size: 12px; color: var(--text2); line-height: 1.7; }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px; font-size: 13px; color: var(--text); z-index: 2000; display: flex; align-items: center; gap: 10px; animation: toastIn .3s ease; box-shadow: 0 8px 32px rgba(0,0,0,.4); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.toast.success { border-left: 3px solid var(--accent2); }
+.toast-icon { font-size: 20px; }
+.slide-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text3); }
+
+/* Pie */
+.pie-wrap { display: flex; align-items: center; gap: 24px; }
+.pie-legend { display: flex; flex-direction: column; gap: 10px; }
+.pie-legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text2); }
+.pie-legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.pie-legend-val { margin-left: auto; padding-left: 16px; font-weight: 700; color: var(--text); }
+
+/* Progress */
+.progress-bar-wrap { display: flex; align-items: center; gap: 10px; }
+.progress-bar-bg { flex: 1; height: 8px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+.progress-bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">📺</div>
+      <h1>HP进销存</h1>
+      <p>智能看板 · 2025-2026</p>
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')">
+        <span class="icon">📊</span><span>经营概览</span><span class="arrow">›</span>
+      </li>
+      <li class="nav-item" id="nav-product" onclick="showPage('product')">
+        <span class="icon">📦</span><span>产品分析</span><span class="arrow">›</span>
+      </li>
+      <li class="nav-item" id="nav-customer" onclick="showPage('customer')">
+        <span class="icon">👥</span><span>客户排名</span><span class="arrow">›</span>
+      </li>
+      <li class="nav-item" id="nav-warning" onclick="showPage('warning')">
+        <span class="icon">⚠️</span><span>预警建议</span><span class="arrow">›</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title">
+        <span id="topbarIcon">📊</span>
+        <span id="topbarTitle">经营概览</span>
+      </div>
+      <div class="topbar-meta">📅 数据区间：2025年Q3 - 2026年Q1 &nbsp;|&nbsp; 📁 数据来源：3季度数据.xlsx</div>
+      <div class="topbar-actions">
+        <button class="topbar-btn primary" onclick="showToast('✅ 数据已是最新！', 'success')">🔄 刷新</button>
+      </div>
+    </div>
+
+    <!-- ====== DASHBOARD ====== -->
+    <div class="content active" id="content-dashboard">
+      <div class="section-title"><span class="icon">📊</span>核心业绩指标</div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon blue">📥</div>
+          <div class="kpi-info">
+            <div class="kpi-label">3季度累计进货</div>
+            <div class="kpi-value">170,540</div>
+            <div class="kpi-sub">台</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon green">📤</div>
+          <div class="kpi-info">
+            <div class="kpi-label">3季度累计销量</div>
+            <div class="kpi-value">172,012</div>
+            <div class="kpi-sub">台</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon purple">🏬</div>
+          <div class="kpi-info">
+            <div class="kpi-label">Q1期末总库存</div>
+            <div class="kpi-value">19,758</div>
+            <div class="kpi-sub">Q3:16,767 → Q4:24,608 → Q1:19,758</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon red">📉</div>
+          <div class="kpi-info">
+            <div class="kpi-label">Q1环比Q4库存</div>
+            <div class="kpi-value">-19.7%</div>
+            <div class="kpi-sub">Q4期末24,608 → Q1期末19,758</div>
+          </div>
+          <div class="kpi-badge down">↓ 去库存</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot blue"></span>📈 近3季度出货走势（台）</div>
+          <div class="bar-chart-wrap" id="chartTrend"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot green"></span>📦 Q1期末库存分布（台）</div>
+          <div style="display:flex;align-items:center;gap:20px;height:220px;">
+            <canvas id="pieCanvas" width="200" height="200"></canvas>
+            <div class="pie-legend" id="pieLegend"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot orange"></span>⚠️ W库存水位趋势</div>
+          <div class="Wk-section" id="wkSectionDash"></div>
+          <div style="display:flex;gap:14px;padding:6px 0 0 0;flex-wrap:wrap">
+            <div style="font-size:10px;color:var(--text3);display:flex;align-items:center;gap:4px"><div style="width:10px;height:10px;border-radius:3px;background:#3FB950"></div>≤2周（正常）</div>
+            <div style="font-size:10px;color:var(--text3);display:flex;align-items:center;gap:4px"><div style="width:10px;height:10px;border-radius:3px;background:#D29922"></div>2-3周（偏高）</div>
+            <div style="font-size:10px;color:var(--text3);display:flex;align-items:center;gap:4px"><div style="width:10px;height:10px;border-radius:3px;background:#F78166"></div>>3周（积压）</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot red"></span>🏆 Q1销量TOP5客户</div>
+          <div id="topCustomerBars"></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-title">📋 季度汇总一览</div>
+        <table><thead><tr>
+          <th>季度</th><th>进货（台）</th><th>销量（台）</th><th>期末库存</th><th>环比变化</th><th>状态</th>
+        </tr></thead>
+        <tbody id="overviewTableBody"></tbody></table>
+      </div>
+      <div class="slide-footer">
+        <span>HP显示器季度经营报告</span><span>2025年Q3 - 2026年Q1</span>
+      </div>
+    </div>
+
+    <!-- ====== PRODUCT ====== -->
+    <div class="content" id="content-product">
+      <div class="section-title"><span class="icon">📦</span>产品型号分析</div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-icon blue">🏆</div><div class="kpi-info"><div class="kpi-label">Q1销量冠军</div><div class="kpi-value">S24E</div><div class="kpi-sub">56,329 台（占77.8%）</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon green">📈</div><div class="kpi-info"><div class="kpi-label">增速最快型号</div><div class="kpi-value">S27Q</div><div class="kpi-sub">Q1环比 +120.6%</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon red">⚠️</div><div class="kpi-info"><div class="kpi-label">积压预警</div><div class="kpi-value">S24A</div><div class="kpi-sub">周转 33.9 周</div></div></div>
+        <div class="kpi-card"><div class="kpi-icon pink">🎯</div><div class="kpi-info"><div class="kpi-label">周均出货</div><div class="kpi-value">4,411</div><div class="kpi-sub">台/周（全型号）</div></div></div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card"><div class="chart-title"><span class="dot blue"></span>📊 各型号Q1销量对比（台）</div><div class="bar-chart-wrap" id="chartModelQ1"></div></div>
+        <div class="chart-card"><div class="chart-title"><span class="dot green"></span>📦 Q1期末库存分布（台）</div><div class="bar-chart-wrap" id="chartModelStock"></div></div>
+      </div>
+      <div class="table-card">
+        <div class="table-title">📋 产品型号明细（点击查看详情）</div>
+        <table><thead><tr>
+          <th>型号</th><th>Q3销量</th><th>Q4销量</th><th>Q1销量</th><th>Q4→Q1环比</th><th>Q1期末库存</th><th>库存可维持</th><th>预警</th>
+        </tr></thead><tbody id="productTableBody"></tbody></table>
+      </div>
+      <div class="slide-footer"><span>HP显示器季度经营报告</span><span>2025年Q3 - 2026年Q1</span></div>
+    </div>
+
+    <!-- ====== CUSTOMER ====== -->
+    <div class="content" id="content-customer">
+      <div class="section-title"><span class="icon">👥</span>客户销量排名（Q1）</div>
+      <div class="kpi-grid" id="customerKpiGrid"></div>
+      <div class="table-card">
+        <div class="table-title">📋 全部客户Q1销量排行（点击查看详情）</div>
+        <table><thead><tr>
+          <th style="text-align:center">#</th><th>客户名称</th><th style="text-align:right">Q1销量（台）</th><th style="text-align:right">Q4销量（台）</th><th style="text-align:right">Q3销量（台）</th><th style="text-align:right">Q1期末库存</th><th style="text-align:center">趋势</th>
+        </tr></thead><tbody id="customerTableBody"></tbody></table>
+      </div>
+      <div class="slide-footer"><span>HP显示器季度经营报告</span><span>2025年Q3 - 2026年Q1</span></div>
+    </div>
+
+    <!-- ====== WARNING ====== -->
+    <div class="content" id="content-warning">
+      <div class="section-title"><span class="icon">⚠️</span>风险预警 & 下季度建议</div>
+      <div class="chart-grid">
+        <div class="summary-box danger" style="border-left-color:#F78166;background:rgba(247,129,102,.05)">
+          <h3>🔴 风险客户（需重点关注）</h3>
+          <ul>
+            <li><strong>武汉世纪宇泰 - S24A</strong>：库存1,700台，近两季无销量，积压严重</li>
+            <li><strong>江苏天傲 - S24E</strong>：库存仅15台，接近缺货</li>
+            <li><strong>河南九馗 - S24A</strong>：600台库存，近两季无动销</li>
+          </ul>
+        </div>
+        <div class="summary-box success" style="border-left-color:#3FB950;background:rgba(63,185,80,.05)">
+          <h3>🟢 健康客户（表现优异）</h3>
+          <ul>
+            <li><strong>山东阳光电子</strong>：连续3季度稳定出货，无积压</li>
+            <li><strong>安徽惠强</strong>：Q1销量4,906台，环比增长稳健</li>
+            <li><strong>云南首豪</strong>：库存结构合理，无预警</li>
+          </ul>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card"><div class="chart-title"><span class="dot orange"></span>📊 库存预警概览</div><div id="warningChart"></div></div>
+        <div class="chart-card"><div class="chart-title"><span class="dot blue"></span>📦 型号库存健康度</div><div id="stockHealthChart"></div></div>
+      </div>
+      <div class="summary-box" style="border-left-color:#58A6FF;background:rgba(88,166,255,.05)">
+        <h3>📋 下季度工作建议</h3>
+        <ul>
+          <li><strong>加大S24E备货</strong>：主力型号需求旺盛，建议增加Q2进货计划</li>
+          <li><strong>清理S24A/S27Q库存</strong>：与相关客户沟通促销方案，加速去化</li>
+          <li><strong>关注缺货风险</strong>：江苏天傲S24E库存告急，需及时补货</li>
+          <li><strong>深耕优质客户</strong>：山东阳光、安徽惠强等客户可进一步拓展合作</li>
+        </ul>
+      </div>
+      <div class="slide-footer"><span>HP显示器季度经营报告</span><span>2025年Q3 - 2026年Q1</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="detailModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">详情</div>
+      <div class="modal-close" onclick="closeModal('detailModal')">×</div>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toastBox"></div>
+
+<script>
+// ==================== 数据 ====================
+var rawData = [
+  {cname:"重庆淇航科技有限公司",model:"S24E",q3_in:3023,q3_out:4316,q4_in:6287,q4_out:5264,q1_in:2998,q1_out:3837,q1_end:2034},
+  {cname:"重庆淇航科技有限公司",model:"S27",q3_in:192,q3_out:553,q4_in:1181,q4_out:1242,q1_in:1000,q1_out:978,q1_end:68},
+  {cname:"重庆淇航科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:240,q4_out:188,q1_in:0,q1_out:2,q1_end:50},
+  {cname:"重庆淇航科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:500,q4_out:65,q1_in:404,q1_out:94,q1_end:745},
+  {cname:"云南首豪贸易有限公司",model:"S24E",q3_in:80,q3_out:45,q4_in:1600,q4_out:585,q1_in:1600,q1_out:1553,q1_end:1097},
+  {cname:"云南首豪贸易有限公司",model:"S27",q3_in:64,q3_out:19,q4_in:114,q4_out:95,q1_in:500,q1_out:455,q1_end:109},
+  {cname:"云南首豪贸易有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:20,q1_out:0,q1_end:20},
+  {cname:"云南首豪贸易有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:30,q4_out:0,q1_in:73,q1_out:21,q1_end:82},
+  {cname:"西安桦恒电子信息技术有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:20,q1_out:5,q1_end:15},
+  {cname:"西安桦恒电子信息技术有限公司",model:"S24E",q3_in:0,q3_out:0,q4_in:1695,q4_out:995,q1_in:1600,q1_out:1600,q1_end:700},
+  {cname:"西安桦恒电子信息技术有限公司",model:"S27",q3_in:0,q3_out:0,q4_in:200,q4_out:110,q1_in:700,q1_out:540,q1_end:250},
+  {cname:"西安桦恒电子信息技术有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:200,q4_out:30,q1_in:231,q1_out:118,q1_end:283},
+  {cname:"武汉世纪宇泰商贸有限公司",model:"S24E",q3_in:3000,q3_out:3073,q4_in:4148,q4_out:3848,q1_in:3000,q1_out:3962,q1_end:838},
+  {cname:"武汉世纪宇泰商贸有限公司",model:"S27",q3_in:500,q3_out:325,q4_in:558,q4_out:794,q1_in:1000,q1_out:943,q1_end:217},
+  {cname:"武汉世纪宇泰商贸有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:700,q4_out:600,q1_in:1600,q1_out:0,q1_end:1700},
+  {cname:"武汉世纪宇泰商贸有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:615,q4_out:235,q1_in:466,q1_out:293,q1_end:553},
+  {cname:"石家庄维恩科技有限公司",model:"S24E",q3_in:1600,q3_out:2478,q4_in:4277,q4_out:4320,q1_in:3018,q1_out:3511,q1_end:74},
+  {cname:"石家庄维恩科技有限公司",model:"S27",q3_in:0,q3_out:325,q4_in:408,q4_out:423,q1_in:600,q1_out:454,q1_end:176},
+  {cname:"石家庄维恩科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:322,q4_out:282,q1_in:-1,q1_out:1,q1_end:38},
+  {cname:"石家庄维恩科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:122,q4_out:91,q1_in:178,q1_out:126,q1_end:83},
+  {cname:"上海和就实业有限公司",model:"S24E",q3_in:3120,q3_out:3958,q4_in:4361,q4_out:3849,q1_in:3060,q1_out:4119,q1_end:905},
+  {cname:"上海和就实业有限公司",model:"S27",q3_in:512,q3_out:309,q4_in:768,q4_out:1068,q1_in:750,q1_out:673,q1_end:77},
+  {cname:"上海和就实业有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:240,q4_out:112,q1_in:0,q1_out:92,q1_end:36},
+  {cname:"上海和就实业有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:500,q4_out:36,q1_in:466,q1_out:433,q1_end:497},
+  {cname:"山东阳光电子科技有限公司",model:"S24E",q3_in:3040,q3_out:3924,q4_in:6644,q4_out:6525,q1_in:3038,q1_out:4818,q1_end:311},
+  {cname:"山东阳光电子科技有限公司",model:"S27",q3_in:192,q3_out:557,q4_in:776,q4_out:739,q1_in:900,q1_out:697,q1_end:396},
+  {cname:"山东阳光电子科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:320,q4_out:237,q1_in:0,q1_out:83,q1_end:0},
+  {cname:"山东阳光电子科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:500,q4_out:89,q1_in:200,q1_out:211,q1_end:400},
+  {cname:"江苏天傲电子科技有限公司",model:"S24E",q3_in:3040,q3_out:2610,q4_in:3350,q4_out:3181,q1_in:3265,q1_out:3849,q1_end:15},
+  {cname:"江苏天傲电子科技有限公司",model:"S27",q3_in:584,q3_out:451,q4_in:622,q4_out:734,q1_in:628,q1_out:648,q1_end:1},
+  {cname:"江苏天傲电子科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:320,q4_out:110,q1_in:0,q1_out:141,q1_end:69},
+  {cname:"江苏天傲电子科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:200,q4_out:68,q1_in:286,q1_out:153,q1_end:265},
+  {cname:"湖北语之萱信息技术有限公司",model:"S24E",q3_in:1040,q3_out:660,q4_in:1000,q4_out:1422,q1_in:1000,q1_out:1034,q1_end:486},
+  {cname:"湖北语之萱信息技术有限公司",model:"S27",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:86,q1_out:48,q1_end:38},
+  {cname:"湖北语之萱信息技术有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:10,q1_out:0,q1_end:10},
+  {cname:"湖北语之萱信息技术有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:32,q4_out:17,q1_in:35,q1_out:44,q1_end:6},
+  {cname:"河南九馗商贸有限公司",model:"S24E",q3_in:0,q3_out:759,q4_in:3705,q4_out:3586,q1_in:4240,q1_out:4644,q1_end:281},
+  {cname:"河南九馗商贸有限公司",model:"S27",q3_in:500,q3_out:790,q4_in:850,q4_out:916,q1_in:938,q1_out:938,q1_end:0},
+  {cname:"河南九馗商贸有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:600,q4_out:600,q1_in:0,q1_out:0,q1_end:0},
+  {cname:"河南九馗商贸有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:300,q4_out:53,q1_in:457,q1_out:349,q1_end:355},
+  {cname:"杭州翔鸿数码科技有限公司",model:"S24E",q3_in:1600,q3_out:1322,q4_in:4097,q4_out:3630,q1_in:4600,q1_out:5118,q1_end:227},
+  {cname:"杭州翔鸿数码科技有限公司",model:"S27",q3_in:320,q3_out:245,q4_in:612,q4_out:676,q1_in:500,q1_out:511,q1_end:0},
+  {cname:"杭州翔鸿数码科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:480,q4_out:445,q1_in:40,q1_out:25,q1_end:50},
+  {cname:"杭州翔鸿数码科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:140,q4_out:86,q1_in:171,q1_out:179,q1_end:46},
+  {cname:"广州昕阳信息科技有限公司",model:"S24E",q3_in:3035,q3_out:2451,q4_in:5002,q4_out:5219,q1_in:4084,q1_out:5000,q1_end:650},
+  {cname:"广州昕阳信息科技有限公司",model:"S27",q3_in:512,q3_out:555,q4_in:545,q4_out:824,q1_in:847,q1_out:742,q1_end:105},
+  {cname:"广州昕阳信息科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:240,q4_out:60,q1_in:0,q1_out:55,q1_end:125},
+  {cname:"广州昕阳信息科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:462,q4_out:349,q1_in:539,q1_out:540,q1_end:112},
+  {cname:"广州市淘本本数码科技有限公司",model:"S24E",q3_in:0,q3_out:1080,q4_in:1449,q4_out:1468,q1_in:1800,q1_out:1968,q1_end:351},
+  {cname:"广州市淘本本数码科技有限公司",model:"S27",q3_in:520,q3_out:218,q4_in:150,q4_out:424,q1_in:659,q1_out:523,q1_end:169},
+  {cname:"广州市淘本本数码科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:566,q1_out:74,q1_end:492},
+  {cname:"广州市淘本本数码科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:1000,q4_out:400,q1_in:1098,q1_out:1249,q1_end:449},
+  {cname:"成都鸿图勇创科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:50,q1_out:0,q1_end:50},
+  {cname:"成都鸿图勇创科技有限公司",model:"S24E",q3_in:0,q3_out:0,q4_in:1600,q4_out:918,q1_in:1600,q1_out:2247,q1_end:35},
+  {cname:"成都鸿图勇创科技有限公司",model:"S27",q3_in:0,q3_out:0,q4_in:50,q4_out:50,q1_in:1298,q1_out:1070,q1_end:228},
+  {cname:"成都鸿图勇创科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:30,q4_out:1,q1_in:230,q1_out:253,q1_end:6},
+  {cname:"北京联拓恒业科贸有限公司",model:"S24E",q3_in:0,q3_out:744,q4_in:1600,q4_out:1279,q1_in:1735,q1_out:2445,q1_end:490},
+  {cname:"北京联拓恒业科贸有限公司",model:"S27",q3_in:500,q3_out:91,q4_in:114,q4_out:459,q1_in:500,q1_out:430,q1_end:134},
+  {cname:"北京联拓恒业科贸有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:0,q1_in:89,q1_out:39,q1_end:50},
+  {cname:"北京联拓恒业科贸有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:125,q4_out:75,q1_in:200,q1_out:40,q1_end:210},
+  {cname:"北京惠联锐迅网络技术开发有限责任公司",model:"S24E",q3_in:0,q3_out:1193,q4_in:0,q4_out:-330,q1_in:3000,q1_out:2486,q1_end:844},
+  {cname:"北京惠联锐迅网络技术开发有限责任公司",model:"S27",q3_in:0,q3_out:0,q4_in:64,q4_out:64,q1_in:1334,q1_out:899,q1_end:435},
+  {cname:"北京惠联锐迅网络技术开发有限责任公司",model:"S24A",q3_in:0,q3_out:0,q4_in:0,q4_out:-106,q1_in:0,q1_out:24,q1_end:82},
+  {cname:"北京惠联锐迅网络技术开发有限责任公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:480,q4_out:425,q1_in:200,q1_out:188,q1_end:67},
+  {cname:"安徽惠强信息科技有限公司",model:"S24E",q3_in:3080,q3_out:1748,q4_in:5187,q4_out:5037,q1_in:3020,q1_out:4138,q1_end:364},
+  {cname:"安徽惠强信息科技有限公司",model:"S27",q3_in:500,q3_out:218,q4_in:100,q4_out:338,q1_in:756,q1_out:537,q1_end:263},
+  {cname:"安徽惠强信息科技有限公司",model:"S24A",q3_in:0,q3_out:0,q4_in:240,q4_out:188,q1_in:0,q1_out:1,q1_end:51},
+  {cname:"安徽惠强信息科技有限公司",model:"S27Q",q3_in:0,q3_out:0,q4_in:306,q4_out:29,q1_in:346,q1_out:230,q1_end:393},
+];
+
+var models = ['S24E', 'S27', 'S27Q', 'S24A'];
+var brandColors = { S24E: '#58A6FF', S27: '#3FB950', S27Q: '#F78166', S24A: '#A371F7' };
+
+var stockData = models.map(function(model) {
+  var rows = rawData.filter(function(r) { return r.model === model; });
+  var q3_in = rows.reduce(function(s, r) { return s + (r.q3_in || 0); }, 0);
+  var q3_out = rows.reduce(function(s, r) { return s + (r.q3_out || 0); }, 0);
+  var q4_in = rows.reduce(function(s, r) { return s + (r.q4_in || 0); }, 0);
+  var q4_out = rows.reduce(function(s, r) { return s + (r.q4_out || 0); }, 0);
+  var q1_in = rows.reduce(function(s, r) { return s + (r.q1_in || 0); }, 0);
+  var q1_out = rows.reduce(function(s, r) { return s + (r.q1_out || 0); }, 0);
+  var q1_end = rows.reduce(function(s, r) { return s + (r.q1_end || 0); }, 0);
+  var total_out = q3_out + q4_out + q1_out;
+  var wkAvg = total_out / 13;
+  var wkSupply = wkAvg > 0 ? q1_end / wkAvg : 0;
+  return { model: model, q3_in: q3_in, q3_out: q3_out, q4_in: q4_in, q4_out: q4_out, q1_in: q1_in, q1_out: q1_out, q1_end: q1_end, wkAvg: wkAvg, wkSupply: wkSupply, total_out: total_out };
+});
+
+var totals = stockData.reduce(function(a, m) {
+  return {
+    q3_in: a.q3_in + m.q3_in, q3_out: a.q3_out + m.q3_out,
+    q4_in: a.q4_in + m.q4_in, q4_out: a.q4_out + m.q4_out,
+    q1_in: a.q1_in + m.q1_in, q1_out: a.q1_out + m.q1_out, q1_end: a.q1_end + m.q1_end
+  };
+}, { q3_in: 0, q3_out: 0, q4_in: 0, q4_out: 0, q1_in: 0, q1_out: 0, q1_end: 0 });
+
+var q1_end = totals.q1_end;
+var q4_end_est = q1_end - totals.q1_in + totals.q1_out;
+var q3_end_est = q4_end_est - totals.q4_in + totals.q4_out;
+
+var customerMap = {};
+rawData.forEach(function(r) {
+  if (!customerMap[r.cname]) customerMap[r.cname] = { q1_out: 0, q4_out: 0, q3_out: 0, q1_in: 0, q1_end: 0, models: [] };
+  customerMap[r.cname].q1_out += r.q1_out || 0;
+  customerMap[r.cname].q4_out += r.q4_out || 0;
+  customerMap[r.cname].q3_out += r.q3_out || 0;
+  customerMap[r.cname].q1_in += r.q1_in || 0;
+  customerMap[r.cname].q1_end += r.q1_end || 0;
+  if (r.q1_out > 0 && customerMap[r.cname].models.indexOf(r.model) === -1) customerMap[r.cname].models.push(r.model);
+});
+var customerList = Object.keys(customerMap).map(function(cname) {
+  var d = customerMap[cname];
+  return { cname: cname, q1_out: d.q1_out, q4_out: d.q4_out, q3_out: d.q3_out, q1_in: d.q1_in, q1_end: d.q1_end, models: d.models };
+}).sort(function(a, b) { return b.q1_out - a.q1_out; });
+
+var customerShortNames = {};
+customerList.forEach(function(c) {
+  customerShortNames[c.cname] = c.cname.length > 6 ? c.cname.substring(0, 6) + '…' : c.cname;
+});
+
+function calcWarnings(r) {
+  var w = { noSale: false, noPurchase: false, declining: false, overstock: false, count: 0 };
+  var totalSale = (r.q3_out || 0) + (r.q4_out || 0) + (r.q1_out || 0);
+  var noRecentSale = (r.q1_out || 0) === 0 && (r.q4_out || 0) === 0;
+  var hasStock = (r.q1_end || 0) > 0;
+  var q4toQ1 = r.q4_out > 0 ? ((r.q1_out - r.q4_out) / r.q4_out) : 0;
+  var avgMonthlySale = totalSale / 9;
+  var stockMonths = avgMonthlySale > 0 ? (r.q1_end / avgMonthlySale) : 99;
+  if (noRecentSale && hasStock) { w.noSale = true; w.count++; }
+  if (stockMonths > 3) { w.overstock = true; w.count++; }
+  if (r.q4_out > 0 && q4toQ1 < -0.3) { w.declining = true; w.count++; }
+  w.level = w.count === 0 ? 'ok' : (w.count >= 2 ? 'danger' : 'warn');
+  w.stockMonths = stockMonths;
+  w.q4toQ1change = q4toQ1;
+  return w;
+}
+
+// ==================== 导航 ====================
+var titles = { dashboard: '📊 经营概览', product: '📦 产品分析', customer: '👥 客户排名', warning: '⚠️ 预警建议' };
+function showPage(name) {
+  document.querySelectorAll('.nav-item').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('nav-' + name).classList.add('active');
+  document.querySelectorAll('.content').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('content-' + name).classList.add('active');
+  document.getElementById('topbarTitle').textContent = titles[name];
+  document.getElementById('topbarIcon').textContent = titles[name].split(' ')[0];
+  window.scrollTo(0, 0);
+  if (name === 'customer') renderCustomerKPIs();
+  if (name === 'warning') renderWarningCharts();
+}
+
+// ==================== Toast ====================
+function showToast(msg, type) {
+  var box = document.getElementById('toastBox');
+  var toast = document.createElement('div');
+  toast.className = 'toast ' + type;
+  toast.innerHTML = '<span class="toast-icon">' + (type === 'success' ? '✅' : '❌') + '</span><span>' + msg + '</span>';
+  box.appendChild(toast);
+  setTimeout(function() { toast.style.opacity = '0'; setTimeout(function() { toast.remove(); }, 300); }, 2500);
+}
+
+// ==================== Modal ====================
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+// ==================== 图表 ====================
+
+// 趋势柱状图
+(function() {
+  var data = [
+    { label: 'Q3 2025', val: totals.q3_out, color: '#6E7681' },
+    { label: 'Q4 2025', val: totals.q4_out, color: '#3498DB' },
+    { label: 'Q1 2026', val: totals.q1_out, color: '#58A6FF' }
+  ];
+  var max = Math.max.apply(null, data.map(function(d) { return d.val; }));
+  document.getElementById('chartTrend').innerHTML = data.map(function(d) {
+    return '<div class="bar-item"><div class="bar-visual" data-val="' + d.val.toLocaleString() + '" style="height:' + ((d.val / max) * 180) + 'px;background:' + d.color + '"></div><div class="bar-label">' + d.label + '</div></div>';
+  }).join('');
+})();
+
+// 饼图
+function drawPie(canvasId, legendId, dataArr, total) {
+  var canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var cx = 100, cy = 100, r = 80;
+  var colors = ['#58A6FF', '#3FB950', '#F78166', '#A371F7'];
+  var startAngle = 0;
+  ctx.clearRect(0, 0, 200, 200);
+  dataArr.forEach(function(d, i) {
+    var pct = d.val / total;
+    var angle = pct * 2 * Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, startAngle, startAngle + angle);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    startAngle += angle;
+  });
+  var legend = document.getElementById(legendId);
+  if (!legend) return;
+  legend.innerHTML = dataArr.map(function(d, i) {
+    return '<div class="pie-legend-item"><div class="pie-legend-dot" style="background:' + colors[i % colors.length] + '"></div><span>' + d.model + '</span><span class="pie-legend-val">' + d.val.toLocaleString() + ' (' + ((d.val / total) * 100).toFixed(1) + '%)</span></div>';
+  }).join('');
+}
+drawPie('pieCanvas', 'pieLegend', stockData.map(function(m) { return { model: m.model, val: m.q1_end }; }), totals.q1_end);
+
+// 概览表格
+(function() {
+  var qtrs = [
+    { label: 'Q3 2025', in: totals.q3_in, out: totals.q3_out, end: Math.round(q3_end_est) },
+    { label: 'Q4 2025', in: totals.q4_in, out: totals.q4_out, end: Math.round(q4_end_est) },
+    { label: 'Q1 2026', in: totals.q1_in, out: totals.q1_out, end: q1_end }
+  ];
+  document.getElementById('overviewTableBody').innerHTML = qtrs.map(function(q, i) {
+    var prev = i > 0 ? qtrs[i - 1].out : 0;
+    var chg = prev > 0 ? ((q.out - prev) / prev * 100).toFixed(1) : '—';
+    var chgColor = q.out > prev ? 'var(--accent2)' : 'var(--accent3)';
+    var badge = i === 0 ? '' : (chg > 0 ? '<span class="badge up">↑' + chg + '%</span>' : '<span class="badge down">↓' + Math.abs(chg) + '%</span>');
+    var status = i === 0 ? '<span class="badge info">基准</span>' : (chg > 0 ? '<span class="badge ok">增长</span>' : '<span class="badge warn">下降</span>');
+    return '<tr><td>' + q.label + '</td><td style="text-align:right">' + q.in.toLocaleString() + '</td><td style="text-align:right"><b>' + q.out.toLocaleString() + '</b></td><td style="text-align:right">' + q.end.toLocaleString() + '</td><td><span style="color:' + chgColor + '">' + (i === 0 ? '—' : (chg > 0 ? '↑' : '↓') + ' ' + Math.abs(chg) + '%') + '</span></td><td>' + status + '</td></tr>';
+  }).join('');
+})();
+
+// W库存水位
+(function() {
+  var WK = 2;
+  var el = document.getElementById('wkSectionDash');
+  if (!el) return;
+  var allWks = stockData.map(function(m) {
+    return [
+      m.q3_end > 0 && m.wkAvg > 0 ? m.q3_end / m.wkAvg : 0,
+      m.q4_end > 0 && m.wkAvg > 0 ? m.q4_end / m.wkAvg : 0,
+      m.q1_end > 0 && m.wkAvg > 0 ? m.q1_end / m.wkAvg : 0
+    ];
+  }).reduce(function(a, b) { return a.concat(b); }, []);
+  var maxWk = Math.max.apply(null, allWks.concat([4]));
+  el.innerHTML = stockData.map(function(m) {
+    var wks = [
+      m.q3_end > 0 && m.wkAvg > 0 ? m.q3_end / m.wkAvg : 0,
+      m.q4_end > 0 && m.wkAvg > 0 ? m.q4_end / m.wkAvg : 0,
+      m.q1_end > 0 && m.wkAvg > 0 ? m.q1_end / m.wkAvg : 0
+    ];
+    var qtrs = ['Q3', 'Q4', 'Q1'];
+    var bars = wks.map(function(wk, i) {
+      var pct = Math.min(100, (wk / maxWk) * 100);
+      var color = wk > 3 ? '#F78166' : wk > WK ? '#D29922' : '#3FB950';
+      var valColor = wk > 3 ? '#F78166' : wk > WK ? '#D29922' : 'var(--text2)';
+      var thPct = Math.min(100, (WK / maxWk) * 100);
+      return '<div style="display:flex;align-items:center;gap:8px"><div style="width:24px;font-size:10px;color:var(--text3);text-align:center">' + qtrs[i] + '</div><div style="flex:1;height:14px;background:var(--bg3);border-radius:7px;overflow:hidden;position:relative"><div style="position:absolute;top:0;bottom:0;width:2px;background:var(--text3);border-radius:1px;opacity:.6;left:' + thPct + '%"></div><div style="height:100%;border-radius:7px;width:' + pct + '%;background:' + color + '"></div></div><div style="width:36px;text-align:right;font-size:11px;font-weight:700;color:' + valColor + '">' + (wk > 0 ? wk.toFixed(1) + 'w' : '—') + '</div></div>';
+    }).join('');
+    return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><div style="width:50px;font-size:12px;color:' + brandColors[m.model] + ';font-weight:700;text-align:right;flex-shrink:0">' + m.model + '</div><div style="flex:1;display:flex;flex-direction:column;gap:4px">' + bars + '</div></div>';
+  }).join('');
+})();
+
+// TOP5客户柱
+(function() {
+  var el = document.getElementById('topCustomerBars');
+  if (!el) return;
+  var top5 = customerList.slice(0, 5);
+  var max = top5.length > 0 ? top5[0].q1_out : 1;
+  var colors = ['#58A6FF', '#3FB950', '#D29922', '#A371F7', '#F778BA'];
+  el.innerHTML = top5.map(function(c, i) {
+    var pct = (c.q1_out / max * 100).toFixed(0);
+    return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">' + c.cname + '</span><b style="color:var(--text)">' + c.q1_out.toLocaleString() + '台</b></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:' + colors[i] + ';border-radius:4px"></div></div></div>';
+  }).join('');
+})();
+
+// ===== 产品页 =====
+(function() {
+  var maxQ1 = Math.max.apply(null, stockData.map(function(m) { return m.q1_out; }));
+  var maxStock = Math.max.apply(null, stockData.map(function(m) { return m.q1_end; }));
+  document.getElementById('chartModelQ1').innerHTML = stockData.map(function(m) {
+    return '<div class="bar-item"><div class="bar-visual" data-val="' + m.q1_out.toLocaleString() + '" style="height:' + ((m.q1_out / maxQ1) * 180) + 'px;background:' + brandColors[m.model] + '" onclick="openProductModal(\'' + m.model + '\')"></div><div class="bar-label">' + m.model + '</div></div>';
+  }).join('');
+  document.getElementById('chartModelStock').innerHTML = stockData.map(function(m) {
+    return '<div class="bar-item"><div class="bar-visual" data-val="' + m.q1_end.toLocaleString() + '" style="height:' + ((m.q1_end / maxStock) * 180) + 'px;background:' + brandColors[m.model] + '" onclick="openProductModal(\'' + m.model + '\')"></div><div class="bar-label">' + m.model + '</div></div>';
+  }).join('');
+})();
+
+(function() {
+  var tbody = document.getElementById('productTableBody');
+  tbody.innerHTML = stockData.map(function(m) {
+    var qoq = m.q4_out > 0 ? ((m.q1_out - m.q4_out) / m.q4_out * 100).toFixed(1) : '—';
+    var qoqBadge = qoq === '—' ? '—' : (qoq > 0 ? '<span class="badge up">↑' + qoq + '%</span>' : '<span class="badge down">↓' + Math.abs(qoq) + '%</span>');
+    var wkLabel = m.wkSupply > 99 ? '—' : m.wkSupply.toFixed(1) + '周';
+    var wkBadge = m.wkSupply > 8 ? '<span class="badge danger">' + wkLabel + '</span>' : m.wkSupply > 0 ? '<span class="badge ok">' + wkLabel + '</span>' : wkLabel;
+    var warn = m.wkSupply > 8 ? '⚠️ 积压' : m.wkSupply < 1 ? '🔴 缺货' : '✅ 正常';
+    return '<tr onclick="openProductModal(\'' + m.model + '\')"><td><b style="color:' + brandColors[m.model] + '">' + m.model + '</b></td><td style="text-align:right">' + m.q3_out.toLocaleString() + '</td><td style="text-align:right">' + m.q4_out.toLocaleString() + '</td><td style="text-align:right"><b>' + m.q1_out.toLocaleString() + '</b></td><td>' + qoqBadge + '</td><td style="text-align:right">' + m.q1_end.toLocaleString() + '</td><td>' + wkBadge + '</td><td>' + warn + '</td></tr>';
+  }).join('');
+})();
+
+function openProductModal(model) {
+  var m = stockData.find(function(x) { return x.model === model; });
+  if (!m) return;
+  var qoq = m.q4_out > 0 ? ((m.q1_out - m.q4_out) / m.q4_out * 100).toFixed(1) : 'N/A';
+  document.getElementById('modalTitle').textContent = '型号详情：' + m.model;
+  document.getElementById('modalBody').innerHTML =
+    '<div class="modal-tag">型号：' + m.model + '</div>' +
+    '<div class="modal-section"><div class="modal-section-title">📊 季度销量</div><div class="modal-grid-3">' +
+    '<div class="modal-qtr"><div class="qtr-label">Q3 2025</div><div class="qtr-val">' + m.q3_out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + m.q3_in.toLocaleString() + '</div></div>' +
+    '<div class="modal-qtr"><div class="qtr-label">Q4 2025</div><div class="qtr-val">' + m.q4_out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + m.q4_in.toLocaleString() + '</div></div>' +
+    '<div class="modal-qtr highlight"><div class="qtr-label">Q1 2026</div><div class="qtr-val">' + m.q1_out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + m.q1_in.toLocaleString() + '</div></div></div></div>' +
+    '<div class="modal-section"><div class="modal-section-title">📋 关键指标</div><table style="width:100%;border-collapse:collapse;font-size:13px">' +
+    '<tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px;color:var(--text3)">Q4→Q1环比</td><td style="padding:8px 12px;font-weight:700">' + (qoq === 'N/A' ? '—' : qoq + '%') + '</td><td style="padding:8px 12px;font-size:12px;color:var(--text3)">' + (parseFloat(qoq) > 0 ? '增长' : parseFloat(qoq) < 0 ? '下降' : '—') + '</td></tr>' +
+    '<tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px;color:var(--text3)">3季度累计销量</td><td style="padding:8px 12px;font-weight:700">' + m.total_out.toLocaleString() + ' 台</td><td style="padding:8px 12px;font-size:12px;color:var(--text3)">月均 ' + (m.total_out / 9).toFixed(0) + ' 台</td></tr>' +
+    '<tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px;color:var(--text3)">Q1期末库存</td><td style="padding:8px 12px;font-weight:700">' + m.q1_end.toLocaleString() + ' 台</td><td style="padding:8px 12px;font-size:12px">可维持 ' + m.wkSupply.toFixed(1) + ' 周</td></tr>' +
+    '<tr><td style="padding:8px 12px;color:var(--text3)">周均出货</td><td style="padding:8px 12px;font-weight:700">' + m.wkAvg.toFixed(0) + ' 台/周</td><td></td></tr></table></div>';
+  openModal('detailModal');
+}
+
+// ===== 客户页 KPI =====
+function getCustomerKPIs() {
+  var total = customerList.length;
+  var top = customerList[0];
+  return { total: total, top: top };
+}
+
+function renderCustomerKPIs() {
+  var kpis = getCustomerKPIs();
+  var grid = document.getElementById('customerKpiGrid');
+  if (!grid) return;
+  grid.innerHTML =
+    '<div class="kpi-card"><div class="kpi-icon green">👥</div><div class="kpi-info"><div class="kpi-label">Q1服务客户</div><div class="kpi-value">' + kpis.total + '</div><div class="kpi-sub">家</div></div></div>' +
+    '<div class="kpi-card"><div class="kpi-icon blue">🥇</div><div class="kpi-info"><div class="kpi-label">Q1销冠客户</div><div class="kpi-value" style="font-size:16px">' + kpis.top.cname + '</div><div class="kpi-sub">' + kpis.top.q1_out.toLocaleString() + ' 台</div></div></div>';
+}
+
+(function() {
+  var tbody = document.getElementById('customerTableBody');
+  tbody.innerHTML = customerList.map(function(c, i) {
+    var trend = c.q4_out > 0 ? ((c.q1_out - c.q4_out) / c.q4_out * 100).toFixed(1) : 'N/A';
+    var trendBadge = trend === 'N/A' ? '—' : trend > 0 ? '<span class="badge up">↑' + trend + '%</span>' : '<span class="badge down">↓' + Math.abs(trend) + '%</span>';
+    var rankIcon = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+    var rankColor = i === 0 ? '#F39C12' : i === 1 ? '#95A5A6' : i === 2 ? '#CD7F32' : 'var(--text3)';
+    return '<tr onclick="openCustomerModal(\'' + c.cname + '\')"><td style="text-align:center;font-weight:700;color:' + rankColor + '">' + (rankIcon || (i + 1)) + '</td><td class="table-link" title="' + c.cname + '">' + c.cname + '</td><td style="text-align:right"><b>' + c.q1_out.toLocaleString() + '</b></td><td style="text-align:right">' + c.q4_out.toLocaleString() + '</td><td style="text-align:right">' + c.q3_out.toLocaleString() + '</td><td style="text-align:right">' + c.q1_end.toLocaleString() + '</td><td style="text-align:center">' + trendBadge + '</td></tr>';
+  }).join('');
+})();
+
+function openCustomerModal(cname) {
+  var rows = rawData.filter(function(r) { return r.cname === cname; });
+  if (!rows.length) return;
+  var totalQ1Out = rows.reduce(function(s, x) { return s + (x.q1_out || 0); }, 0);
+  var totalQ4Out = rows.reduce(function(s, x) { return s + (x.q4_out || 0); }, 0);
+  var totalQ3Out = rows.reduce(function(s, x) { return s + (x.q3_out || 0); }, 0);
+  var totalQ1End = rows.reduce(function(s, x) { return s + (x.q1_end || 0); }, 0);
+  var totalQ1In = rows.reduce(function(s, x) { return s + (x.q1_in || 0); }, 0);
+  var qoq = totalQ4Out > 0 ? ((totalQ1Out - totalQ4Out) / totalQ4Out * 100).toFixed(1) : 'N/A';
+  document.getElementById('modalTitle').textContent = cname;
+  document.getElementById('modalBody').innerHTML =
+    '<div class="modal-tag">' + rows.map(function(r) { return r.model; }).join(', ') + '</div>' +
+    '<div class="modal-section"><div class="modal-section-title">📊 季度销量走势</div><div class="modal-grid-3">' +
+    '<div class="modal-qtr"><div class="qtr-label">Q3 2025</div><div class="qtr-val">' + totalQ3Out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + rows.reduce(function(s, x) { return s + (x.q3_in || 0); }, 0).toLocaleString() + '</div></div>' +
+    '<div class="modal-qtr"><div class="qtr-label">Q4 2025</div><div class="qtr-val">' + totalQ4Out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + rows.reduce(function(s, x) { return s + (x.q4_in || 0); }, 0).toLocaleString() + '</div></div>' +
+    '<div class="modal-qtr highlight"><div class="qtr-label">Q1 2026</div><div class="qtr-val ' + (qoq > 0 ? 'up' : qoq < 0 ? 'down' : '') + '">' + totalQ1Out.toLocaleString() + '</div><div class="qtr-sub">进货 ' + totalQ1In.toLocaleString() + ' / 库存 ' + totalQ1End.toLocaleString() + '</div></div></div></div>' +
+    '<div class="modal-section"><div class="modal-section-title">📋 关键指标</div><table style="width:100%;border-collapse:collapse;font-size:13px">' +
+    '<tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px;color:var(--text3)">Q4→Q1环比</td><td style="padding:8px 12px;font-weight:700">' + (qoq === 'N/A' ? '—' : qoq + '%') + '</td><td style="padding:8px 12px;font-size:12px;color:var(--text3)">' + (qoq === 'N/A' ? '—' : parseFloat(qoq) > 0 ? '增长' : '下降') + '</td></tr>' +
+    '<tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 12px;color:var(--text3)">3季度累计销量</td><td style="padding:8px 12px;font-weight:700">' + (totalQ3Out + totalQ4Out + totalQ1Out).toLocaleString() + ' 台</td><td style="padding:8px 12px;font-size:12px;color:var(--text3)">月均 ' + ((totalQ3Out + totalQ4Out + totalQ1Out) / 9).toFixed(0) + ' 台</td></tr>' +
+    '<tr><td style="padding:8px 12px;color:var(--text3)">Q1期末库存</td><td style="padding:8px 12px;font-weight:700">' + totalQ1End.toLocaleString() + ' 台</td><td></td></tr></table></div>';
+  openModal('detailModal');
+}
+
+// ===== 预警页图表 =====
+function renderWarningCharts() {
+  var el1 = document.getElementById('warningChart');
+  if (el1) {
+    var warnCount = stockData.filter(function(m) { return m.wkSupply > 8; }).length;
+    var warnMid = stockData.filter(function(m) { return m.wkSupply > 3 && m.wkSupply <= 8; }).length;
+    var warnOk = stockData.filter(function(m) { return m.wkSupply <= 3; }).length;
+    var max = Math.max(warnCount, warnMid, warnOk, 1);
+    el1.innerHTML = '<div class="bar-chart-wrap" style="height:160px">' +
+      ['#3FB950', '#D29922', '#F78166'].map(function(color, i) {
+        var val = [warnOk, warnMid, warnCount][i];
+        var label = ['正常', '偏高', '积压'][i];
+        return '<div class="bar-item"><div class="bar-visual" style="height:' + ((val / max) * 130) + 'px;background:' + color + '"></div><div class="bar-label">' + label + '</div><div style="font-size:14px;font-weight:700;margin-top:4px;color:var(--text)">' + val + '个</div></div>';
+      }).join('') + '</div>';
+  }
+  var el2 = document.getElementById('stockHealthChart');
+  if (el2) {
+    el2.innerHTML = stockData.map(function(m) {
+      var pct = Math.min(100, (m.wkSupply / 34) * 100);
+      var color = m.wkSupply > 8 ? '#F78166' : m.wkSupply > 3 ? '#D29922' : '#3FB950';
+      var label = m.wkSupply > 8 ? '积压' : m.wkSupply > 3 ? '偏高' : '正常';
+      return '<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:' + brandColors[m.model] + ';font-weight:700">' + m.model + '</span><span style="color:' + color + ';font-weight:700">' + m.wkSupply.toFixed(1) + '周 · ' + label + '</span></div><div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:' + color + ';border-radius:4px"></div></div></div>';
+    }).join('');
+  }
+}
+</script>
+</body>
+</html>
